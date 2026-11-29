@@ -1,8 +1,8 @@
 const express = require('express');
 const crypto = require('node:crypto');
-const fs = require('node:fs');
 const path = require('node:path');
-const { one, all, run, tx, DATA_DIR, CATEGORIES } = require('./db');
+const { one, all, run, tx, CATEGORIES } = require('./db');
+const files = require('./files');
 const auth = require('./auth');
 const pay = require('./payments');
 const { COUNTRIES, countryInfo, currencyRules, publicRegions } = require('./regions');
@@ -253,8 +253,7 @@ router.post('/uploads', requireUser, (req, res) => {
   const max = kind === 'permit' ? 8 : 4;
   if (buf.length > max * 1024 * 1024) throw new HttpError(400, `That file is over ${max} MB.`);
   const name = `${req.user.id}-${crypto.randomBytes(12).toString('hex')}.${ext}`;
-  const dir = kind === 'permit' ? 'private' : 'public';
-  fs.writeFileSync(path.join(DATA_DIR, 'uploads', dir, name), buf);
+  files.saveFile(name, buf, { isPrivate: kind === 'permit' });
   res.status(201).json(kind === 'permit' ? { file: name } : { url: `/uploads/${name}` });
 });
 
@@ -262,9 +261,9 @@ router.get('/files/:name', requireUser, (req, res) => {
   const name = path.basename(req.params.name);
   const owner = Number(name.split('-')[0]);
   if (owner !== req.user.id && !req.user.is_admin) throw new HttpError(403, 'Not allowed.');
-  const file = path.join(DATA_DIR, 'uploads', 'private', name);
-  if (!fs.existsSync(file)) throw new HttpError(404, 'File not found.');
-  res.sendFile(file);
+  const file = files.readFile(name, { isPrivate: true });
+  if (!file) throw new HttpError(404, 'File not found.');
+  res.set('Cache-Control', 'private, no-store').type(file.mime).send(file.data);
 });
 
 // ---------- kitchen (cook) ----------
@@ -312,7 +311,7 @@ router.post('/chef/permit', requireUser, requireChef, (req, res) => {
     throw new HttpError(400, 'Enter an expiration date in the future.');
   }
   const file = path.basename(str(req.body.file, { field: 'Permit photo', required: true, max: 120 }));
-  if (Number(file.split('-')[0]) !== req.user.id || !fs.existsSync(path.join(DATA_DIR, 'uploads', 'private', file))) {
+  if (Number(file.split('-')[0]) !== req.user.id || !files.fileExists(file, { isPrivate: true })) {
     throw new HttpError(400, 'Upload a photo or PDF of your permit.');
   }
   run(`UPDATE chefs SET permit_state = ?, permit_number = ?, permit_expiry = ?, permit_file = ?, permit_status = 'pending', permit_note = NULL
@@ -601,6 +600,18 @@ router.post('/orders/:code/issue', requireUser, (req, res) => {
 });
 
 // ---------- admin ----------
+// One-time admin setup for hosts without a shell (Cloudflare). Set the ADMIN_SETUP_TOKEN secret, sign in
+// to the app, then open /api/setup/claim-admin?token=<the token>. Remove the secret afterwards.
+router.get('/setup/claim-admin', requireUser, (req, res) => {
+  auth.rateLimit('claim-admin:' + req.ip, 10);
+  const expected = String(process.env.ADMIN_SETUP_TOKEN || '');
+  if (expected.length < 16) throw new HttpError(404, 'Not found.');
+  const digest = s => crypto.createHash('sha256').update(String(s)).digest();
+  if (!crypto.timingSafeEqual(digest(expected), digest(req.query.token || ''))) throw new HttpError(403, 'Wrong setup token.');
+  run('UPDATE users SET is_admin = 1 WHERE id = ?', req.user.id);
+  res.json({ ok: true, message: `${req.user.email} is now an admin. Remove ADMIN_SETUP_TOKEN now.` });
+});
+
 router.get('/admin/queue', requireUser, requireAdmin, (_req, res) => {
   const permits = all(`SELECT c.*, u.email, u.name FROM chefs c JOIN users u ON u.id = c.user_id
                        WHERE c.permit_status = 'pending' ORDER BY c.created_at`)
@@ -638,7 +649,7 @@ router.post('/admin/issues/:code', requireUser, requireAdmin, wrap(async (req, r
 // ---------- Stripe webhook (raw body; mounted separately in server.js) ----------
 async function stripeWebhook(req, res) {
   let event;
-  try { event = pay.constructEvent(req.body, req.headers['stripe-signature']); }
+  try { event = await pay.constructEvent(req.body, req.headers['stripe-signature']); }
   catch (e) { return res.status(400).send(`Webhook error: ${e.message}`); }
   const obj = event.data.object;
   if (event.type === 'payment_intent.amount_capturable_updated') {

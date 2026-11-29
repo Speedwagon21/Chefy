@@ -1,15 +1,24 @@
-// SQLite database (Node's built-in driver). One file, no server to run.
-const fs = require('node:fs');
-const path = require('node:path');
-const { DatabaseSync } = require('node:sqlite');
+// Database access. The SQL and helpers are the same everywhere; only the driver underneath changes:
+//  - Node (npm start, tests, scripts): Node's built-in SQLite file in DATA_DIR (src/sqlite-node.js)
+//  - Cloudflare: the Durable Object's own SQLite storage (worker/sqlite-do.js)
+// A driver has exec(sql), prepare(sql) -> { get, all, run } and transaction(fn).
 
-const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, '..', 'data'));
-fs.mkdirSync(path.join(DATA_DIR, 'uploads', 'public'), { recursive: true });
-fs.mkdirSync(path.join(DATA_DIR, 'uploads', 'private'), { recursive: true });
+let db = null;
 
-const db = new DatabaseSync(process.env.DB_FILE || path.join(DATA_DIR, 'chefy.db'));
-db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+// The Node driver is loaded by name so the Cloudflare bundle never pulls in node:sqlite.
+const NODE_DRIVER = './sqlite-node';
+function getDb() {
+  if (!db) useDatabase(require(NODE_DRIVER).openNodeDatabase());
+  return db;
+}
 
+function useDatabase(driver) {
+  db = driver;
+  initSchema();
+  return db;
+}
+
+function initSchema() {
 db.exec(`
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY,
@@ -139,7 +148,23 @@ CREATE TABLE IF NOT EXISTS payouts (
   arrives_at INTEGER,
   created_at INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS files (
+  name TEXT NOT NULL,
+  part INTEGER NOT NULL,
+  mime TEXT NOT NULL,
+  private INTEGER NOT NULL DEFAULT 0,
+  data BLOB NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (name, part)
+);
 `);
+migrateCategories();
+addColumn('chefs', 'country', "TEXT NOT NULL DEFAULT 'US'");
+addColumn('chefs', 'currency', "TEXT NOT NULL DEFAULT 'usd'");
+addColumn('orders', 'currency', "TEXT NOT NULL DEFAULT 'usd'");
+addColumn('payouts', 'currency', "TEXT NOT NULL DEFAULT 'usd'");
+}
 
 // Categories: a dish has 1-3 of these. Old single categories are mapped onto them once.
 const CATEGORIES = ['Quick Meals', 'Healthy', 'High Protein', 'Desserts', 'Comfort Food', 'Breakfast', 'Street Food', 'Baked Goods', 'Other'];
@@ -156,28 +181,17 @@ function migrateCategories() {
   }
   return rows.length;
 }
-migrateCategories();
-
 // Country and currency: cooks pick their country; orders and payouts remember the currency they were made in.
 // Rows from before this existed were all US dollars.
 function addColumn(table, col, def) {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all().map(c => c.name);
   if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
 }
-addColumn('chefs', 'country', "TEXT NOT NULL DEFAULT 'US'");
-addColumn('chefs', 'currency', "TEXT NOT NULL DEFAULT 'usd'");
-addColumn('orders', 'currency', "TEXT NOT NULL DEFAULT 'usd'");
-addColumn('payouts', 'currency', "TEXT NOT NULL DEFAULT 'usd'");
 
 // Small helpers so route code stays readable
-const one = (sql, ...p) => db.prepare(sql).get(...p);
-const all = (sql, ...p) => db.prepare(sql).all(...p);
-const run = (sql, ...p) => db.prepare(sql).run(...p);
+const one = (sql, ...p) => getDb().prepare(sql).get(...p);
+const all = (sql, ...p) => getDb().prepare(sql).all(...p);
+const run = (sql, ...p) => getDb().prepare(sql).run(...p);
+const tx = fn => getDb().transaction(fn);
 
-function tx(fn) {
-  db.exec('BEGIN IMMEDIATE');
-  try { const r = fn(); db.exec('COMMIT'); return r; }
-  catch (e) { db.exec('ROLLBACK'); throw e; }
-}
-
-module.exports = { db, one, all, run, tx, DATA_DIR, CATEGORIES, migrateCategories };
+module.exports = { useDatabase, one, all, run, tx, CATEGORIES, migrateCategories };

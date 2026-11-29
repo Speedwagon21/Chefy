@@ -21,7 +21,11 @@ const PLATFORM_COUNTRY = String(process.env.PLATFORM_COUNTRY || DEFAULT_COUNTRY)
 const chefCurrency = chef => chef.currency || countryInfo(chef.country).currency;
 
 let stripe = null;
-if (MODE === 'stripe') stripe = require('stripe')(STRIPE_KEY);
+if (MODE === 'stripe') {
+  // On Cloudflare the bundler picks Stripe's fetch-based build, which is an ES module with a default export
+  const mod = require('stripe');
+  stripe = (mod.default || mod)(STRIPE_KEY);
+}
 
 const rid = p => p + crypto.randomBytes(9).toString('base64url');
 
@@ -187,10 +191,11 @@ function cap(s) { return s ? s[0].toUpperCase() + s.slice(1) : s; }
 
 // ---------- Webhooks (optional but recommended in production) ----------
 
-function constructEvent(rawBody, signature) {
+// The async version works on both Node and Cloudflare (it uses Web Crypto where Node's crypto isn't available).
+async function constructEvent(rawBody, signature) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   if (MODE !== 'stripe' || !secret) throw new HttpError(400, 'Webhooks are not configured.');
-  return stripe.webhooks.constructEvent(rawBody, signature, secret);
+  return stripe.webhooks.constructEventAsync(rawBody, signature, secret);
 }
 
 function publicConfig() {
