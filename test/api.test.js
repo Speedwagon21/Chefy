@@ -8,6 +8,7 @@ const path = require('node:path');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chefy-test-'));
 process.env.DATA_DIR = dir;
 delete process.env.STRIPE_SECRET_KEY;
+process.env.ADMIN_SETUP_TOKEN = 'setup-token-for-tests-123';
 const app = require('../server');
 const { run: dbRun } = require('../src/db');
 
@@ -255,4 +256,32 @@ test('cooks outside the US sell, get charged and get paid in their own currency'
   const q = (await admin('GET', '/api/admin/queue')).body;
   const eur = q.totals.revenueByCurrency.find(x => x.currency === 'eur');
   assert.equal(eur.amount, 240 + 139);
+});
+
+test('uploaded photos are served from the database, permits stay private', async () => {
+  const cook = client(), stranger = client();
+  await cook('POST', '/api/auth/signup', { name: 'Pat', email: 'pat@test.dev', password: 'photos-2026' });
+  await stranger('POST', '/api/auth/signup', { name: 'Sam', email: 'sam@test.dev', password: 'photos-2026' });
+  const photo = await cook('POST', '/api/uploads', { kind: 'image', dataUrl: PNG });
+  assert.equal(photo.status, 201);
+  const res = await fetch(base + photo.body.url);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-type'), 'image/png');
+  assert.deepEqual(Buffer.from(await res.arrayBuffer()), Buffer.from(PNG.split(',')[1], 'base64'));
+  assert.equal((await fetch(base + '/uploads/nope.png')).status, 404);
+
+  const permit = await cook('POST', '/api/uploads', { kind: 'permit', dataUrl: PNG });
+  assert.equal((await fetch(base + '/uploads/' + permit.body.file)).status, 404);           // never public
+  const own = await fetch(base + '/api/files/' + permit.body.file, { headers: {} });
+  assert.equal(own.status, 401);                                                             // needs a session
+});
+
+test('the one-time setup token makes the signed-in user an admin', async () => {
+  const me = client();
+  await me('POST', '/api/auth/signup', { name: 'Owner', email: 'owner@test.dev', password: 'owner-2026!' });
+  assert.equal((await me('GET', '/api/setup/claim-admin?token=wrong')).status, 403);
+  assert.equal((await client()('GET', '/api/setup/claim-admin?token=setup-token-for-tests-123')).status, 401);
+  const ok = await me('GET', '/api/setup/claim-admin?token=setup-token-for-tests-123');
+  assert.equal(ok.status, 200);
+  assert.equal((await me('GET', '/api/me')).body.user.isAdmin, true);
 });

@@ -14,7 +14,9 @@
     "make-admin": "node --disable-warning=ExperimentalWarning scripts/make-admin.js",
     "build:css": "tailwindcss -c tailwind.config.js -i src/app.css -o public/app.css && tailwindcss -c tailwind.config.js -i src/landing.css -o public/landing.css",
     "build": "npm run build:css",
-    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js test/*.test.mjs",
+    "cf:dev": "npx wrangler dev",
+    "cf:deploy": "npx wrangler deploy"
   },
   "dependencies": {
     "@fontsource/bricolage-grotesque": "^5.1.1",

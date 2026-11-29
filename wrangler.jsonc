@@ -1,0 +1,29 @@
+// Cloudflare Workers config (free plan). Deploys automatically when connected in the Cloudflare dashboard
+// (Workers & Pages -> Create -> Import a repository), or run `npx wrangler deploy`.
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "chefy",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-01",
+  // Express, Stripe and node:crypto (password hashing) run on Cloudflare's Node.js compatibility layer
+  "compatibility_flags": ["nodejs_compat"],
+  // Copies fonts and icons from node_modules into public/vendor before every deploy
+  "build": { "command": "node scripts/copy-vendor.js" },
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    // "/" is the live landing page rendered by the app, so index.html must not be served for it
+    "html_handling": "none",
+    "not_found_handling": "none"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "CHEFY", "class_name": "Chefy" }]
+  },
+  // SQLite-backed Durable Objects are on the Workers free plan; this one holds the whole database
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Chefy"] }],
+  "vars": {
+    "NODE_ENV": "production",
+    "PLATFORM_COUNTRY": "US"
+  },
+  "observability": { "enabled": true }
+}

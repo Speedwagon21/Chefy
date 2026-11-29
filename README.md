@@ -52,8 +52,22 @@ How it maps to Stripe: each order is a PaymentIntent in the cook's currency with
 
 ## Put it online
 
-Any host that runs Node or Docker works (Render, Railway, Fly.io, a VPS). Two requirements:
-- a **persistent disk** mounted at `DATA_DIR` (the SQLite database and uploaded photos live there)
+### Cloudflare (free plan)
+
+Chefy runs on Cloudflare Workers. The front-end files are static assets, and everything else (the landing page, `/api`, photos) runs inside one Durable Object that holds the whole SQLite database, uploaded photos and permit files included. Data survives deploys and restarts. Everything used is on the Workers free plan.
+
+1. In the Cloudflare dashboard: **Workers & Pages → Create → Import a repository**, pick this repo, leave the build command empty and use `npx wrangler deploy` as the deploy command. Every push to `main` redeploys.
+2. In the Worker's **Settings → Variables and Secrets**, add `PUBLIC_URL` (your `https://chefy.<you>.workers.dev` address). Add the Stripe keys as secrets when you're ready for real payments.
+3. Make yourself an admin: add a secret `ADMIN_SETUP_TOKEN` (any random string of 16+ characters), sign up in the app, then open `https://<your-address>/api/setup/claim-admin?token=<that string>` while signed in. Delete the secret afterwards.
+
+From your own machine instead: `npx wrangler login`, then `npm run cf:deploy` (`npm run cf:dev` runs it locally on Cloudflare's runtime).
+
+How it maps: `worker/index.js` routes requests and hosts the Durable Object, `worker/sqlite-do.js` gives the Durable Object's SQLite the same interface as Node's, and `src/files.js` keeps uploads in the database. Abandoned checkouts are swept by a Durable Object alarm every 10 minutes.
+
+### Node or Docker hosts
+
+Any host that runs Node or Docker also works (Railway, Fly.io, a VPS). Two requirements:
+- a **persistent disk** mounted at `DATA_DIR` (the SQLite database, which also holds uploaded photos, lives there)
 - HTTPS, with `PUBLIC_URL` set to the public address
 
 After the first deploy, sign up in the app with your own email, then make that account an admin from the server's shell (same `DATA_DIR` as the app):
@@ -62,7 +76,7 @@ After the first deploy, sign up in the app with your own email, then make that a
 npm run make-admin -- you@example.com
 ```
 
-Admin access is only ever granted this way, never by signing up with a particular email.
+Admin access is only ever granted this way (or with the one-time setup token above), never by signing up with a particular email.
 
 Docker: `docker build -t chefy . && docker run -p 3000:3000 -v chefy-data:/data --env-file .env chefy`
 

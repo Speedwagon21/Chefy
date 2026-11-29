@@ -3,3 +3,5 @@ data/
 .env
 .hallmark/
 public/.hallmark/
+public/vendor/
+.wrangler/
