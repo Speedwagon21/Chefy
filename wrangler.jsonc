@@ -21,8 +21,11 @@
   },
   // SQLite-backed Durable Objects are on the Workers free plan; this one holds the whole database
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Chefy"] }],
+  // Plain settings live here because each deploy replaces the Worker's variables with these.
+  // Stripe keys and ADMIN_SETUP_TOKEN are secrets: add them in the dashboard (they survive deploys).
   "vars": {
     "NODE_ENV": "production",
+    "PUBLIC_URL": "https://chefy.appclaudebuilding.workers.dev",
     "PLATFORM_COUNTRY": "US"
   },
   "observability": { "enabled": true }

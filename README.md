@@ -57,7 +57,7 @@ How it maps to Stripe: each order is a PaymentIntent in the cook's currency with
 Chefy runs on Cloudflare Workers. The front-end files are static assets, and everything else (the landing page, `/api`, photos) runs inside one Durable Object that holds the whole SQLite database, uploaded photos and permit files included. Data survives deploys and restarts. Everything used is on the Workers free plan.
 
 1. In the Cloudflare dashboard: **Workers & Pages → Create → Import a repository**, pick this repo, leave the build command empty and use `npx wrangler deploy` as the deploy command. Every push to `main` redeploys.
-2. In the Worker's **Settings → Variables and Secrets**, add `PUBLIC_URL` (your `https://chefy.<you>.workers.dev` address). Add the Stripe keys as secrets when you're ready for real payments.
+2. Set `PUBLIC_URL` (and `PLATFORM_COUNTRY`) under `vars` in `wrangler.jsonc`: each deploy replaces the Worker's plain variables with those. Add the Stripe keys as **secrets** in the Worker's **Settings → Variables and Secrets** when you're ready for real payments; secrets survive deploys.
 3. Make yourself an admin: add a secret `ADMIN_SETUP_TOKEN` (any random string of 16+ characters), sign up in the app, then open `https://<your-address>/api/setup/claim-admin?token=<that string>` while signed in. Delete the secret afterwards.
 
 From your own machine instead: `npx wrangler login`, then `npm run cf:deploy` (`npm run cf:dev` runs it locally on Cloudflare's runtime).
