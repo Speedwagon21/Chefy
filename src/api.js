@@ -5,6 +5,7 @@ const { one, all, run, tx, CATEGORIES } = require('./db');
 const files = require('./files');
 const auth = require('./auth');
 const pay = require('./payments');
+const oauth = require('./oauth');
 const { COUNTRIES, countryInfo, currencyRules, publicRegions } = require('./regions');
 const { HttpError, requireUser, requireChef, requireAdmin } = auth;
 
@@ -134,7 +135,8 @@ function newCode() {
 router.get('/config', (_req, res) => {
   res.json({
     payments: pay.publicConfig(), commissionRate: COMMISSION_RATE, fees: FEES, tipOptions: TIP_OPTIONS,
-    categories: CATEGORIES, dietary: DIETARY.filter(Boolean), permitStates: PERMIT_STATES, ...publicRegions()
+    categories: CATEGORIES, dietary: DIETARY.filter(Boolean), permitStates: PERMIT_STATES, ...publicRegions(),
+    signIn: oauth.enabledProviders()
   });
 });
 
@@ -163,6 +165,7 @@ router.post('/auth/login', wrap(async (req, res) => {
   const email = str(req.body.email, { field: 'Email', required: true, max: 160 }).toLowerCase();
   auth.rateLimit('login:' + req.ip + ':' + email, 10);
   const u = one('SELECT * FROM users WHERE email = ?', email);
+  if (u && u.password_hash === '') throw new HttpError(401, 'This account signs in with Google or Apple. Use the button above.');
   if (!u || !auth.verifyPassword(String(req.body.password || ''), u.password_hash)) {
     throw new HttpError(401, 'That email and password don\'t match. Check them and try again.');
   }

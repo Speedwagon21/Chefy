@@ -1305,6 +1305,10 @@ video {
   height: 100%;
 }
 
+.h-px {
+  height: 1px;
+}
+
 .min-h-\[160px\] {
   min-height: 160px;
 }
@@ -1577,6 +1581,12 @@ video {
   --tw-space-y-reverse: 0;
   margin-top: calc(var(--space-xs) * calc(1 - var(--tw-space-y-reverse)));
   margin-bottom: calc(var(--space-xs) * var(--tw-space-y-reverse));
+}
+
+.space-y-2\.5 > :not([hidden]) ~ :not([hidden]) {
+  --tw-space-y-reverse: 0;
+  margin-top: calc(0.625rem * calc(1 - var(--tw-space-y-reverse)));
+  margin-bottom: calc(0.625rem * var(--tw-space-y-reverse));
 }
 
 .space-y-3 > :not([hidden]) ~ :not([hidden]) {
@@ -3030,6 +3040,11 @@ h1, h2, h3, .font-display {
 .hover\:bg-slate-200:hover {
   --tw-bg-opacity: 1;
   background-color: rgb(var(--slate-200) / var(--tw-bg-opacity, 1));
+}
+
+.hover\:bg-slate-50:hover {
+  --tw-bg-opacity: 1;
+  background-color: rgb(var(--slate-50) / var(--tw-bg-opacity, 1));
 }
 
 .hover\:bg-slate-800:hover {

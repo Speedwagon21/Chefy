@@ -211,6 +211,7 @@ function authForms(mode = 'signup', reason = '') {
       <button role="tab" aria-selected="${signup}" data-act="auth-mode" data-mode="signup" class="py-2.5 rounded-lg ${signup ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500'}">Create account</button>
       <button role="tab" aria-selected="${!signup}" data-act="auth-mode" data-mode="login" class="py-2.5 rounded-lg ${!signup ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500'}">Sign in</button>
     </div>
+    ${socialButtons(signup)}
     <form data-form="${signup ? 'signup' : 'login'}" class="space-y-3" novalidate>
       ${signup ? `<div><label class="label" for="aName">Your name</label><input id="aName" name="name" autocomplete="name" required class="field" placeholder="First and last name"></div>` : ''}
       <div><label class="label" for="aEmail">Email</label><input id="aEmail" name="email" type="email" autocomplete="email" inputmode="email" required class="field" placeholder="you@example.com"></div>
@@ -221,6 +222,28 @@ function authForms(mode = 'signup', reason = '') {
       ${signup ? `<p class="text-xs text-slate-500 text-center">By creating an account you agree to Chefy's terms and privacy policy.</p>` : ''}
     </form>`;
 }
+// "Continue with Google / Apple": shown only for the providers this server has keys for.
+// They leave the app for the provider and come back signed in, on the same screen.
+const GOOGLE_G = `<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
+function socialButtons(signup) {
+  const on = S.config?.signIn || {};
+  if (!on.google && !on.apple) return '';
+  const next = encodeURIComponent(location.hash.slice(1) || '/');
+  const verb = signup ? 'Sign up' : 'Sign in';
+  return `<div class="space-y-2.5 mb-4">
+      ${on.apple ? `<a href="/auth/apple/start?next=${next}" class="h-12 rounded-xl bg-slate-950 text-white font-bold text-sm flex items-center justify-center gap-2.5 hover:bg-slate-800"><i class="fa-brands fa-apple text-lg" aria-hidden="true"></i>${verb} with Apple</a>` : ''}
+      ${on.google ? `<a href="/auth/google/start?next=${next}" class="h-12 rounded-xl bg-white border border-slate-300 text-slate-800 font-bold text-sm flex items-center justify-center gap-2.5 hover:bg-slate-50">${GOOGLE_G}${verb} with Google</a>` : ''}
+      <div class="flex items-center gap-3 pt-1.5 text-xs text-slate-500" aria-hidden="true"><span class="h-px flex-1 bg-slate-200"></span>or use your email<span class="h-px flex-1 bg-slate-200"></span></div>
+    </div>`;
+}
+const AUTH_ERRORS = {
+  cancelled: 'Sign-in was cancelled.',
+  expired: 'That sign-in took too long or was opened in another browser. Try again.',
+  no_email: 'We couldn\'t get a verified email from that account. Try another way to sign in.',
+  unavailable: 'That sign-in option isn\'t available right now.',
+  busy: 'Too many attempts. Wait a few minutes and try again.',
+  failed: 'Sign-in didn\'t work. Try again, or use your email.'
+};
 function openAuthSheet(reason, mode = 'signup') {
   openSheet(`${sheetHeader(mode === 'signup' ? 'Join Chefy' : 'Welcome back')}<div class="p-5" id="authBody">${authForms(mode, reason)}</div>`, 'Sign in or create an account', () => { S.afterAuth = null; });
   S.authReason = reason;
@@ -1573,5 +1596,11 @@ window.addEventListener('hashchange', render);
     ACT.reload = () => location.reload();
     return;
   }
+  // Coming back from Google or Apple with a problem: say what happened, then tidy the address bar.
+  const authError = new URLSearchParams(location.search).get('auth_error');
+  if (authError) {
+    history.replaceState(null, '', '/app' + location.hash);
+  }
   render();
+  if (authError && !S.me.user) openAuthSheet(AUTH_ERRORS[authError] || AUTH_ERRORS.failed, 'login');
 })();

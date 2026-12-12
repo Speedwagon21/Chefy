@@ -50,6 +50,19 @@ Tests: `npm test`. After changing styles in `public/app.js` or `public/index.htm
 
 How it maps to Stripe: each order is a PaymentIntent in the cook's currency with `capture_method: manual`, a destination charge to the cook's connected account, and an application fee of commission + service fee. When the cook is in a different country from `PLATFORM_COUNTRY`, the charge is made `on_behalf_of` the cook (Stripe requires this for cross-border charges), so it settles in the cook's country and shows their details on the customer's statement. "Mark ready" captures it; decline/cancel cancels it; refunds reverse the transfer and return Chefy's fee.
 
+## Sign in with Google and Apple
+
+Both are optional. Each button appears in the app by itself once its keys are added (on Cloudflare: the Worker's **Settings → Variables and Secrets**, as secrets). Accounts are matched by verified email, so someone who signed up with a password and later taps "Continue with Google" with the same email lands in the same account.
+
+**Google** (free):
+1. In https://console.cloud.google.com create a project, then **APIs & Services → OAuth consent screen**: app name Chefy, your support email, and publish it.
+2. **Credentials → Create credentials → OAuth client ID → Web application**. Authorized redirect URI: `https://<your-address>/auth/google/callback`.
+3. Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+**Apple** (needs the Apple Developer Program, $99/year):
+1. In https://developer.apple.com/account/resources: create an **App ID** with "Sign in with Apple" ticked, then a **Services ID** (this is `APPLE_CLIENT_ID`, e.g. `com.chefy.web`). Configure the Services ID: domain `<your-address>` without `https://`, return URL `https://<your-address>/auth/apple/callback`.
+2. **Keys → +**, tick "Sign in with Apple", download the `.p8` file. Its Key ID is `APPLE_KEY_ID`; your Team ID (top right of the developer site) is `APPLE_TEAM_ID`; the file's whole text is `APPLE_PRIVATE_KEY`.
+
 ## Put it online
 
 ### Cloudflare (free plan)

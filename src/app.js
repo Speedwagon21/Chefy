@@ -5,6 +5,7 @@ const files = require('./files');
 const { router, stripeWebhook } = require('./api');
 const pay = require('./payments');
 const { renderLanding } = require('./landing');
+const oauth = require('./oauth');
 
 // `serveStatic` is on for Node. On Cloudflare the front-end files are served as static assets instead.
 function createApp({ serveStatic = true } = {}) {
@@ -49,6 +50,7 @@ function createApp({ serveStatic = true } = {}) {
   });
 
   app.use(auth.parseCookies, auth.loadUser);
+  app.use('/auth', oauth.router);
   app.use('/api', router);
   app.use('/api', (_req, _res, next) => next(new auth.HttpError(404, 'Not found.')));
 
