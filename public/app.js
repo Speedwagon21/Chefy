@@ -219,7 +219,7 @@ function authForms(mode = 'signup', reason = '') {
       ${signup ? `<div><label class="label" for="aHood">Neighborhood <span class="font-normal text-slate-500">(optional)</span></label><input id="aHood" name="neighborhood" autocomplete="address-level3" class="field" placeholder="e.g. Mission District"></div>` : ''}
       ${errorBox()}
       <button class="btn-primary" type="submit">${signup ? 'Create account' : 'Sign in'}</button>
-      ${signup ? `<p class="text-xs text-slate-500 text-center">By creating an account you agree to Chefy's terms and privacy policy.</p>` : ''}
+      ${signup ? `<p class="text-xs text-slate-500 text-center">By creating an account you agree to Chefy's <a href="/terms" target="_blank" class="underline">terms</a> and <a href="/privacy" target="_blank" class="underline">privacy policy</a>.</p>` : ''}
     </form>`;
 }
 // "Continue with Google / Apple": shown only for the providers this server has keys for.

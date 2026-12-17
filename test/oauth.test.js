@@ -195,3 +195,16 @@ test('only app routes are allowed as the place to come back to', () => {
     assert.equal(safeNext(bad), '/', String(bad));
   }
 });
+
+test('privacy policy and terms pages exist for the sign-in providers to link to', async () => {
+  for (const [p, heading] of [['/privacy', 'Privacy policy'], ['/terms', 'Terms of service']]) {
+    const res = await realFetch(base + p);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.match(html, new RegExp(`<h1>${heading}</h1>`));
+    assert.match(html, /contact the Chefy team/i);
+  }
+  process.env.SUPPORT_EMAIL = 'help@chefy.example';
+  assert.match(await (await realFetch(base + '/privacy')).text(), /mailto:help@chefy\.example/);
+  delete process.env.SUPPORT_EMAIL;
+});

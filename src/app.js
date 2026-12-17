@@ -6,6 +6,7 @@ const { router, stripeWebhook } = require('./api');
 const pay = require('./payments');
 const { renderLanding } = require('./landing');
 const oauth = require('./oauth');
+const { renderPrivacy, renderTerms } = require('./legal');
 
 // `serveStatic` is on for Node. On Cloudflare the front-end files are served as static assets instead.
 function createApp({ serveStatic = true } = {}) {
@@ -69,6 +70,8 @@ function createApp({ serveStatic = true } = {}) {
     res.set('Cache-Control', 'no-cache');
     res.type('html').send(renderLanding({ paymentsMode: pay.MODE }));
   });
+  app.get('/privacy', (_req, res) => res.set('Cache-Control', 'public, max-age=3600').type('html').send(renderPrivacy()));
+  app.get('/terms', (_req, res) => res.set('Cache-Control', 'public, max-age=3600').type('html').send(renderTerms()));
   if (serveStatic) {
     const sendApp = (_req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'index.html'));
     app.get(['/app', '/app/'], sendApp);

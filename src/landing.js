@@ -215,6 +215,8 @@ ${close}
         <a href="/app#/kitchen/setup?step=1">Open your kitchen</a>
         <a href="#how">How an order works</a>
         <a href="/app#/account">Sign in</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
       </nav>
       ${usesStock ? '<p class="footer-legal">Some dish photos are demo images from Unsplash.</p>' : ''}
     </div>
